@@ -127,6 +127,19 @@ textarea.fld{min-height:70px;resize:vertical}
     <div style="display:flex;gap:8px"><button class="btn" id="ksave">Save</button><button class="btn alt" id="ktest">Test key</button></div>
     <div class="note" id="kmsg"></div>
   </div>
+  <div class="card" style="padding:14px;margin-top:14px">
+    <div class="lab">Import movies from a CSV file</div>
+    <input class="fld" type="file" id="csv" accept=".csv,text/csv,text/comma-separated-values">
+    <label class="chk"><input type="checkbox" id="cenrich" checked><span>Fetch posters and details from TMDB</span></label>
+    <button class="btn" id="cgo" disabled>Import</button>
+    <div class="note" id="cmsg"></div>
+  </div>
+  <div class="card" style="padding:14px;margin-top:14px">
+    <div class="lab">Back up your library</div>
+    <button class="btn alt" id="cexp">Export as CSV</button>
+    <div class="note" id="emsg"></div>
+  </div>
+  <p class="kv" style="margin:14px 20px">Version 8</p>
   <p class="kv" style="margin:14px 20px">The key stays in this browser on this device. To add a song from a Shortcut, open this page’s address followed by ?song= and the song text.</p>
 </section>
 <nav id="tabs"></nav>
@@ -142,6 +155,7 @@ function fail(){toast("Couldn’t save that. Try again.")}
 function Store(n){this.n=n;this.items=[];this.col=null;this.cb=function(){};try{this.items=JSON.parse(localStorage.getItem("lib_"+n)||"[]")}catch(e){}}
 Store.prototype.save=function(){try{localStorage.setItem("lib_"+this.n,JSON.stringify(this.items))}catch(e){}};
 Store.prototype.add=function(o){var s=this;o.created=Date.now();o.id="l"+o.created+Math.random().toString(36).slice(2,6);s.items.push(o);s.save();s.cb();return o};
+Store.prototype.addMany=function(a){var s=this,t=Date.now();a.forEach(function(o,i){o.created=t+i;o.id="l"+(t+i)+Math.random().toString(36).slice(2,6);s.items.push(o)});s.save();s.cb()};
 Store.prototype.upd=function(it,p){var s=this;if(s.col){s.col.doc(it.id).update(p).catch(fail)}else{Object.assign(it,p);s.save();s.cb()}};
 Store.prototype.del=function(it){var s=this;if(s.col){s.col.doc(it.id).delete().catch(fail)}else{s.items=s.items.filter(function(i){return i!==it});s.save();s.cb()}};
 Store.prototype.link=function(d,id){var s=this;s.col=d.collection("data/users/"+id+"/"+s.n);s.col.orderBy("created").onSnapshot(function(sn){s.items=sn.docs.map(function(x){var v=x.data();v.id=x.id;return v});s.cb()},function(){toast("Couldn’t load saved items.")})};
@@ -288,6 +302,77 @@ function pick(x){sheet(function(c){c.appendChild(el("div","note","Loading detail
 $("madd").onclick=openSearch;
 $("msearch").onclick=openLibSearch;
 $("gear").onclick=function(){go("settings")};
+function parseCSV(t){t=t.replace(/^\uFEFF/,"");var rows=[],r=[],f="",q=false;
+  for(var i=0;i<t.length;i++){var ch=t[i];
+    if(q){if(ch==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=ch}
+    else if(ch==='"')q=true;
+    else if(ch===","){r.push(f);f=""}
+    else if(ch==="\n"||ch==="\r"){if(ch==="\r"&&t[i+1]==="\n")i++;r.push(f);f="";rows.push(r);r=[]}
+    else f+=ch}
+  if(f!==""||r.length){r.push(f);rows.push(r)}
+  return rows.filter(function(x){return x.some(function(c){return c.trim()})})}
+function cell(r,k){return k>-1&&r[k]!==undefined?String(r[k]).trim():""}
+function colIdx(h,names){for(var i=0;i<names.length;i++){var k=h.indexOf(names[i]);if(k>-1)return k}return-1}
+function csvHead(h){return{ti:colIdx(h,["title","name","movie","movie_title"]),yr:colIdx(h,["year","release_year","release_date","publish_date","published","date"]),fm:colIdx(h,["format","media","media_type","edition"]),sc:colIdx(h,["screen","aspect","aspect_ratio","screen_format"]),tw:colIdx(h,["to_watch","towatch","watchlist"]),tm:colIdx(h,["tmdb_id","tmdb"]),
+  gr:["groups","group","collection","tags","tag","lists","list"].map(function(n){return h.indexOf(n)}).filter(function(k){return k>-1})}}
+function recFrom(r,H){
+  var toks=[];H.gr.forEach(function(k){cell(r,k).split(/[;,|]/).forEach(function(x){x=x.trim();if(x)toks.push(x)})});
+  var flag=/^(dvd|blu-?\s?ray|4k|uhd|ultra\s?hd|wide\s?screen|full\s?screen)$/i;
+  var names=toks.filter(function(x){return!flag.test(x)}),blob=[cell(r,H.fm),cell(r,H.sc)].concat(toks).join(" ");
+  var ym=cell(r,H.yr).match(/\b(?:18|19|20)\d{2}\b/);
+  return{title:cell(r,H.ti),year:ym?ym[0]:"",format:/4k|uhd|ultra\s?hd/i.test(blob)?"4K":/blu/i.test(blob)?"Blu-ray":/dvd/i.test(blob)?"DVD":"",screen:/wide/i.test(blob)?"Wide Screen":/full/i.test(blob)?"Full Screen":"",
+    towatch:/^(1|y|yes|true|x)$/i.test(cell(r,H.tw)),tmdb:parseInt(cell(r,H.tm))||0,groupNames:names}}
+var badKey=false;
+function enrich(rec){
+  function find(wy){return tget("/search/movie",wy&&rec.year?{query:rec.title,year:rec.year}:{query:rec.title}).then(function(j){var x=(j.results||[])[0];return x?x.id:0})}
+  var p=rec.tmdb?Promise.resolve(rec.tmdb):(rec.year?find(true).then(function(id){return id||find(false)}):find(false));
+  return p.then(function(id){if(!id)return false;
+    return tget("/movie/"+id,{append_to_response:"credits"}).then(function(j){var cr=j.credits||{};
+      rec.tmdb=j.id;rec.poster=j.poster_path||"";rec.overview=j.overview||"";rec.genres=(j.genres||[]).map(function(g){return g.name});rec.runtime=j.runtime||0;
+      rec.director=(cr.crew||[]).filter(function(p){return p.job==="Director"}).map(function(p){return p.name}).join(", ");rec.cast=(cr.cast||[]).slice(0,6).map(function(p){return p.name});
+      var y=(j.release_date||"").slice(0,4);if(y)rec.year=y;return true})
+  }).catch(function(e){if(e.message==="badkey")badKey=true;return false})}
+function pool(arr,n,fn,tick){return new Promise(function(res){var i=0,run=0;
+  function next(){if(i>=arr.length&&run===0)return res();
+    while(run<n&&i<arr.length){(function(k){run++;fn(arr[k]).then(function(){run--;tick();next()})})(i++)}}
+  next()})}
+var CSVD=null;
+$("csv").onchange=function(){var f=this.files[0];$("cgo").disabled=true;CSVD=null;if(!f)return;
+  var rd=new FileReader();rd.onload=function(){var rows=parseCSV(String(rd.result));
+    if(rows.length<2){$("cmsg").textContent="That file has no movie rows.";return}
+    var h=rows[0].map(function(x){return x.trim().toLowerCase().replace(/[\s-]+/g,"_")}),H=csvHead(h);
+    if(H.ti<0){$("cmsg").textContent="Couldn\u2019t find a title column. The first row needs a header named title or name.";return}
+    CSVD={H:H,rows:rows.slice(1)};$("cmsg").textContent="Found "+CSVD.rows.length+" rows in \u201c"+f.name+"\u201d. Tap Import to add them.";$("cgo").disabled=false};
+  rd.readAsText(f)};
+$("cgo").onclick=function(){if(!CSVD)return;var enr=$("cenrich").checked;
+  if(enr&&!tkey()){$("cmsg").textContent="Save your TMDB key above first, or uncheck the fetch option.";return}
+  $("cgo").disabled=true;badKey=false;
+  var have={},haveT={};M.items.forEach(function(m){have[(m.title||"").toLowerCase()]=1;if(m.tmdb)haveT[m.tmdb]=1});
+  var recs=[],skipped=0,seen={};
+  CSVD.rows.forEach(function(r){var t=cell(r,CSVD.H.ti);if(!t)return;var k=t.toLowerCase();if(have[k]||seen[k]){skipped++;return}seen[k]=1;recs.push(recFrom(r,CSVD.H))});
+  if(!recs.length){$("cmsg").textContent="Nothing new to import. "+skipped+" already in your library.";$("cgo").disabled=false;return}
+  var done=0,miss=0;
+  function tick(){done++;$("cmsg").textContent="Fetching details\u2026 "+done+" of "+recs.length}
+  $("cmsg").textContent=enr?"Fetching details\u2026 0 of "+recs.length:"Importing\u2026";
+  (enr?pool(recs,4,function(rc){return enrich(rc).then(function(ok){if(!ok)miss++})},tick):Promise.resolve()).then(function(){
+    recs=recs.filter(function(rc){if(rc.tmdb&&haveT[rc.tmdb]){skipped++;return false}if(rc.tmdb)haveT[rc.tmdb]=1;return true});
+    var names={},gid={};recs.forEach(function(rc){rc.groupNames.forEach(function(n){names[n.toLowerCase()]=n})});
+    L.items.forEach(function(l){gid[l.name.toLowerCase()]=l.id});
+    var ng=Object.keys(names).filter(function(k){return!gid[k]}).map(function(k){return{name:names[k]}});
+    L.addMany(ng);ng.forEach(function(g){gid[g.name.toLowerCase()]=g.id});
+    recs.forEach(function(rc){rc.lists=rc.groupNames.map(function(n){return gid[n.toLowerCase()]});delete rc.groupNames});
+    M.addMany(recs);
+    $("cmsg").textContent="Imported "+recs.length+" movies"+(skipped?"; skipped "+skipped+" already in your library":"")+"."+(enr&&badKey?" TMDB rejected your key, so no posters were fetched.":enr&&miss?" "+miss+" had no TMDB match and show a plain cover.":"");
+    $("csv").value="";CSVD=null})};
+function csvq(v){v=String(v==null?"":v);return/[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
+$("cexp").onclick=function(){if(!M.items.length){$("emsg").textContent="Your library is empty.";return}
+  function gn(m){return(m.lists||[]).map(function(id){var l=L.items.filter(function(x){return x.id===id})[0];return l?l.name:""}).filter(Boolean).join(";")}
+  var rows=[["title","year","format","screen","to_watch","groups","tmdb_id"]].concat(M.items.map(function(m){return[m.title,m.year||"",m.format||"",m.screen||"",m.towatch?"yes":"",gn(m),m.tmdb||""]}));
+  var f=new File([rows.map(function(r){return r.map(csvq).join(",")}).join("\n")],"library-backup.csv",{type:"text/csv"});
+  if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f]}).catch(function(){})}
+  else{var a=document.createElement("a");a.href=URL.createObjectURL(f);a.download="library-backup.csv";document.body.appendChild(a);a.click();a.remove()}
+  $("emsg").textContent="Exported "+M.items.length+" movies."};
+
 $("key").value=tkey();
 $("ksave").onclick=function(){try{localStorage.setItem("lib_tmdb",$("key").value.trim())}catch(e){}$("kmsg").textContent="Saved."};
 $("ktest").onclick=function(){try{localStorage.setItem("lib_tmdb",$("key").value.trim())}catch(e){}$("kmsg").textContent="Testing…";
