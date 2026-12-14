@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>Library</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
@@ -12,10 +13,10 @@
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:16px/1.35 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
-.pg{max-width:640px;margin:0 auto;padding:12px 0 110px}
+.pg{max-width:640px;margin:0 auto;padding:62px 0 110px}
 .pg[hidden]{display:none}
 .hd{display:flex;align-items:flex-end;justify-content:space-between;padding:8px 16px 10px}
-h1{margin:0;font-size:34px;letter-spacing:-.5px}
+h1{margin:0;font-size:28px;letter-spacing:-.4px}
 .sub{color:var(--mute);font-size:14px;margin-top:2px}
 .plus{width:40px;height:40px;border-radius:50%;border:0;background:var(--accent);color:#111;font-size:26px;line-height:1;cursor:pointer}
 .shelf{margin:18px 0 8px}
@@ -77,7 +78,8 @@ textarea.fld{min-height:70px;resize:vertical}
 .x{border:0;background:none;color:var(--mute);font-size:22px;cursor:pointer;padding:0 4px}
 .addr{display:flex;gap:8px;margin:0 16px 12px}
 .addr .fld{margin:0;flex:1;min-width:0}
-#top{display:flex;justify-content:flex-end;align-items:center;max-width:640px;margin:0 auto;padding:10px 16px 0}
+#top{position:fixed;top:0;left:0;right:0;z-index:8;background:var(--bar);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);padding-top:env(safe-area-inset-top,0px)}
+#topin{display:flex;justify-content:space-between;align-items:center;max-width:640px;margin:0 auto;padding:8px 16px}
 .ib{width:40px;height:40px;border-radius:50%;border:0;background:var(--panel);color:var(--text);font-size:23px;line-height:1;cursor:pointer}
 .fab{position:fixed;right:18px;bottom:calc(78px + env(safe-area-inset-bottom,0px));z-index:9;width:56px;height:56px;border-radius:50%;border:0;background:var(--accent);color:#111;font-size:32px;line-height:1;box-shadow:0 6px 16px rgba(0,0,0,.35);cursor:pointer}
 .kv{color:var(--mute);font-size:14px;margin:4px 0}
@@ -85,29 +87,40 @@ textarea.fld{min-height:70px;resize:vertical}
 .th{flex:none;width:46px;height:69px;background:var(--bg);border-radius:4px;overflow:hidden}
 .th img{width:100%;height:100%;object-fit:cover;display:block}
 .rn{font-weight:600}
+.fab.sb{right:84px;background:var(--panel);color:var(--text)}
+.srt{margin-left:auto;border:0;background:var(--panel);color:var(--mute);font:600 12px/1 inherit;padding:6px 10px;border-radius:12px;cursor:pointer}
+.chk{display:flex;align-items:center;gap:10px;margin:2px 0 14px}
+.chk input{width:22px;height:22px;accent-color:var(--accent)}
+.ov.t{align-items:flex-start}
+.sh.top{height:100%;max-height:100%;border-radius:0 0 20px 20px;display:flex;flex-direction:column;overflow:hidden;padding-top:calc(14px + env(safe-area-inset-top,0px))}
+.srow{display:flex;gap:8px;align-items:center;margin-bottom:10px}
+.srow .fld{margin:0;flex:1;min-width:0}
+.rs{flex:1;min-height:0;overflow:auto;-webkit-overflow-scrolling:touch}
+.rs .shelf{margin:8px -18px}
 #toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:20px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:30}
 #toast.on{opacity:1}
 </style>
 </head>
 <body>
-<header id="top"><button class="ib" id="gear" aria-label="Settings">⚙︎</button></header>
+<header id="top"><div id="topin"><h1 id="ttl">Movies</h1><button class="ib" id="gear" aria-label="Settings">⚙︎</button></div></header>
+<button class="fab sb" id="msearch" aria-label="Search your library"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></svg></button>
 <button class="fab" id="madd" aria-label="Add a movie">+</button>
 <section class="pg" id="pg-movies">
-  <div class="hd"><div><h1>Movies</h1><div class="sub" id="mcount"></div></div></div>
+  <div class="hd"><div class="sub" id="mcount"></div></div>
   <div id="shelves"></div>
 </section>
-<section class="pg" id="pg-tv" hidden><div class="hd"><h1>TV Shows</h1></div><div class="empty"><h2>Coming soon</h2>Your TV shelf will live here.</div></section>
+<section class="pg" id="pg-tv" hidden><div class="empty"><h2>Coming soon</h2>Your TV shelf will live here.</div></section>
 <section class="pg" id="pg-music" hidden>
-  <div class="hd"><div><h1>Music</h1><div class="sub" id="scount"></div></div></div>
+  <div class="hd"><div class="sub" id="scount"></div></div>
   <div id="banner" style="display:none;margin:0 16px 12px"><button class="btn w" id="paste">Paste &amp; add from clipboard</button></div>
   <div class="addr"><input class="fld" id="sin" placeholder="New song" autocomplete="off" enterkeyhint="done"><button class="btn" id="sadd">Add</button></div>
   <div class="card" id="sopen"></div>
   <div class="sh-h" id="sdoneh" style="display:none;padding-top:18px"><span class="sh-n">Completed</span><button class="x" id="sclear" style="font-size:14px;color:var(--accent)">Clear</button></div>
   <div class="card" id="sdone" style="display:none"></div>
 </section>
-<section class="pg" id="pg-books" hidden><div class="hd"><h1>Books</h1></div><div class="empty"><h2>Coming soon</h2>Your bookshelf will live here.</div></section>
+<section class="pg" id="pg-books" hidden><div class="empty"><h2>Coming soon</h2>Your bookshelf will live here.</div></section>
 <section class="pg" id="pg-settings" hidden>
-  <div class="hd"><h1>Settings</h1></div>
+  
   <div class="card" style="padding:14px">
     <div class="lab">TMDB API key</div>
     <input class="fld" id="key" placeholder="Paste your TMDB key or access token" autocomplete="off" autocapitalize="off" spellcheck="false">
@@ -135,7 +148,11 @@ Store.prototype.link=function(d,id){var s=this;s.col=d.collection("data/users/"+
 var M=new Store("movies"),L=new Store("lists"),S=new Store("songs");
 
 /* ---------- sheets & small widgets ---------- */
-function sheet(build){var c=$("shc");c.textContent="";build(c);$("sheet").hidden=false}
+var vv=window.visualViewport;
+function fit(){var o=$("sheet");if(o.hidden||!vv)return;o.style.top=vv.offsetTop+"px";o.style.height=vv.height+"px";o.style.bottom="auto"}
+if(vv){vv.addEventListener("resize",fit);vv.addEventListener("scroll",fit)}
+function sheet(build,top){var c=$("shc"),o=$("sheet");c.textContent="";c.className="sh"+(top?" top":"");o.classList.toggle("t",!!top);build(c);o.hidden=false;fit();c.scrollTop=0;
+  var f=c.querySelector("[data-af]");if(f){try{f.focus({preventScroll:true})}catch(e){f.focus()}}}
 function closeSheet(){$("sheet").hidden=true}
 $("sheet").onclick=function(e){if(e.target===this)closeSheet()};
 function inp(ph,v,cls){var i=el("input","fld");i.placeholder=ph;i.value=v||"";i.autocomplete="off";return i}
@@ -152,13 +169,21 @@ function cover(m){var d=el("div","cover"),h=hue(m.title||"?");d.style.background
   if(m.poster){var im=el("img");im.src=IMG+"w342"+m.poster;im.alt="";im.style.cssText="position:absolute;inset:0;width:100%;height:100%;object-fit:cover";im.onerror=function(){im.remove()};d.appendChild(im)}return d}
 var preview=false;
 var NOW=Date.now();
-var SAMPLE=[["Blade Runner 2049","2017","4K","s2",1],["The Dark Knight","2008","Blu-ray","",2],["Inception","2010","4K","s2",3],["Interstellar","2014","Blu-ray","s2",0],["Iron Man","2008","Blu-ray","s1",0],["The Avengers","2012","Blu-ray","s1",4],["Black Panther","2018","4K","s1",0],["Jaws","1975","DVD","",5],["Casablanca","1942","DVD","",0],["Parasite","2019","Blu-ray","",6]].map(function(a,i){return{id:"p"+i,title:a[0],year:a[1],format:a[2],lists:a[3]?[a[3]]:[],lastViewed:a[4]?NOW-a[4]*1000:0}});
+var SAMPLE=[["Blade Runner 2049","2017","4K","s2",1],["The Dark Knight","2008","Blu-ray","",2],["Inception","2010","4K","s2",3],["Interstellar","2014","Blu-ray","s2",0],["Iron Man","2008","Blu-ray","s1",0],["The Avengers","2012","Blu-ray","s1",4],["Black Panther","2018","4K","s1",0],["Jaws","1975","DVD","",5],["Casablanca","1942","DVD","",0],["Parasite","2019","Blu-ray","",6]].map(function(a,i){return{id:"p"+i,title:a[0],year:a[1],format:a[2],lists:a[3]?[a[3]]:[],lastViewed:a[4]?NOW-a[4]*1000:0,towatch:i===3||i===9}});
 var SLISTS=[{id:"s1",name:"Marvel"},{id:"s2",name:"Sci-Fi"}];
 
+function byTitle(a,b){return(a.title||"").localeCompare(b.title||"")}
+function byYear(a,b){var x=parseInt(a.year)||9999,y=parseInt(b.year)||9999;return x-y||byTitle(a,b)}
+var SORT={};try{SORT=JSON.parse(localStorage.getItem("lib_sort")||"{}")}catch(e){}
+function sortBy(list,mode){var a=list.slice();if(mode==="Title")a.sort(byTitle);else if(mode==="Year")a.sort(byYear);return a}
 function fx(r){var rc=r.getBoundingClientRect(),cx=rc.left+rc.width/2;[].forEach.call(r.children,function(it){if(it.className!=="item")return;var b=it.getBoundingClientRect(),d=Math.abs(b.left+b.width/2-cx);it.style.transform="scale("+(0.86+0.26*Math.max(0,1-d/160)).toFixed(3)+")"})}
+function initRow(r){var pl=parseFloat(getComputedStyle(r).paddingLeft)||0;if(r.className==="row")r.scrollLeft=Math.max(0,pl-16);fx(r)}
 function shelf(name,list,o){
+  var mode=o.modes?(o.modes.indexOf(SORT[o.key])>-1?SORT[o.key]:o.modes[0]):"";if(mode)list=sortBy(list,mode);
   var w=el("div","shelf"),h=el("div","sh-h"),t=el(o.edit?"button":"div","sh-t",name);
-  if(o.edit)t.onclick=o.edit;h.appendChild(t);h.appendChild(el("span","sh-n",list.length));w.appendChild(h);
+  if(o.edit)t.onclick=o.edit;h.appendChild(t);h.appendChild(el("span","sh-n",list.length));
+  if(o.modes){var sb=el("button","srt","Sort: "+mode);sb.onclick=function(){SORT[o.key]=o.modes[(o.modes.indexOf(mode)+1)%o.modes.length];try{localStorage.setItem("lib_sort",JSON.stringify(SORT))}catch(e){}renderMovies()};h.appendChild(sb)}
+  w.appendChild(h);
   var r=el("div",list.length?"row":"row e"),q=0;
   if(!list.length)r.appendChild(el("div","none",o.empty||"Nothing here yet"));
   list.forEach(function(m){var b=el("button","item");b.appendChild(cover(m));b.onclick=function(){openMovie(m)};r.appendChild(b)});
@@ -176,22 +201,24 @@ function renderMovies(){
   var items=real?M.items:SAMPLE,lists=real?L.items:SLISTS;
   $("mcount").textContent=items.length+(items.length===1?" title":" titles");
   if(!real){box.appendChild(el("div","prev","Sample preview. Add your first movie to start your own library."))}
-  var all=items.slice().sort(function(a,b){return(a.title||"").localeCompare(b.title||"")});
-  box.appendChild(shelf("All Movies",all,{empty:"Add a movie to fill this shelf"}));
+  var all=items.slice();
+  box.appendChild(shelf("All Movies",all,{key:"all",modes:["Title","Year"],empty:"Add a movie to fill this shelf"}));
   var rec=items.filter(function(m){return m.lastViewed}).sort(function(a,b){return b.lastViewed-a.lastViewed}).slice(0,20);
-  box.appendChild(shelf("Recently Viewed",rec,{empty:"Movies you open will show up here"}));
-  lists.forEach(function(l){
-    var ms=items.filter(function(m){return(m.lists||[]).indexOf(l.id)>-1}).sort(function(a,b){return(a.title||"").localeCompare(b.title||"")});
-    box.appendChild(shelf(l.name,ms,{edit:real?function(){openList(l)}:null,empty:"Add movies to this group from their Edit screen"}))});
+  box.appendChild(shelf("Recently Viewed",rec,{key:"recent",modes:["Recent","Title","Year"],empty:"Movies you open will show up here"}));
+  var tw=items.filter(function(m){return m.towatch});
+  box.appendChild(shelf("To Watch",tw,{key:"towatch",modes:["Title","Year"],empty:"Check “To Watch” on a movie to put it here"}));
+  lists.forEach(function(l){var ms=items.filter(function(m){return(m.lists||[]).indexOf(l.id)>-1});
+    box.appendChild(shelf(l.name,ms,{key:"g"+l.id,modes:["Title","Year"],edit:real?function(){openList(l)}:null,empty:"Add movies to this group from their Edit screen"}))});
   if(real){var n=el("button","newl","+ New group");n.onclick=function(){openList(null)};box.appendChild(n)}
-  [].forEach.call(box.querySelectorAll(".row"),fx);
+  [].forEach.call(box.querySelectorAll(".row"),initRow);
 }
 window.addEventListener("resize",function(){[].forEach.call(document.querySelectorAll(".row"),fx)});
 M.cb=renderMovies;L.cb=renderMovies;
 
+function watchBlock(c,g){var l=el("label","chk"),i=el("input");i.type="checkbox";i.checked=!!g.towatch;i.onchange=function(){g.towatch=i.checked};l.appendChild(i);l.appendChild(el("span",null,"To Watch"));c.appendChild(l)}
 function fmtBlock(c,g){
   c.appendChild(el("div","lab","Format (optional)"));c.appendChild(seg(["DVD","Blu-ray","4K"],g.format,function(v){g.format=v}));
-  c.appendChild(el("div","lab","Screen (optional)"));c.appendChild(seg(["Wide Screen","Full Screen"],g.screen,function(v){g.screen=v}))}
+  c.appendChild(el("div","lab","Screen (optional)"));c.appendChild(seg(["Wide Screen","Full Screen"],g.screen,function(v){g.screen=v}));watchBlock(c,g)}
 function findGroup(n){n=n.toLowerCase();return L.items.filter(function(l){return l.name.toLowerCase()===n})[0]}
 function resolveGroups(ids,names){var out=ids.slice();names.forEach(function(n){var ex=findGroup(n),id=ex?ex.id:L.add({name:n}).id;if(out.indexOf(id)<0)out.push(id)});return out}
 function groupPicker(g){
@@ -215,9 +242,9 @@ function openAdd(){preview=false;renderMovies();sheet(function(c){
   var a=el("button","btn w","Add to library");
   a.onclick=function(){var ti=t.value.replace(/\s+/g," ").trim();if(!ti){t.focus();return}
     g.flush();var ids=resolveGroups(g.lists,g.newg);g.lists=ids;g.newg=[];g.draw();
-    M.add({title:ti,year:y.value.trim(),format:g.format,screen:g.screen,lists:ids.slice()});t.value="";y.value="";n.textContent="Added “"+ti+"”. Add another or tap Done.";t.focus()};
+    M.add({title:ti,year:y.value.trim(),format:g.format,screen:g.screen,towatch:!!g.towatch,lists:ids.slice()});t.value="";y.value="";n.textContent="Added “"+ti+"”. Add another or tap Done.";t.focus()};
   t.onkeydown=function(e){if(e.key==="Enter")a.onclick()};
-  c.appendChild(a);c.appendChild(doneBtn());setTimeout(function(){t.focus()},50)})}
+  c.appendChild(a);c.appendChild(doneBtn());t.setAttribute("data-af","1")})}
 function tkey(){try{return localStorage.getItem("lib_tmdb")||""}catch(e){return""}}
 function tget(path,params){var k=tkey();if(!k)return Promise.reject(new Error("nokey"));
   var u="https://api.themoviedb.org/3"+path+"?"+new URLSearchParams(params||{}),o={};
@@ -227,15 +254,26 @@ function terr(e){return e.message==="nokey"?"Add your TMDB key in Settings (gear
 function resRow(x){var b=el("button","rr"),th=el("div","th");if(x.poster_path){var im=el("img");im.src=IMG+"w92"+x.poster_path;im.alt="";th.appendChild(im)}
   b.appendChild(th);var t=el("div");t.appendChild(el("div","rn",x.title));t.appendChild(el("div","sub",(x.release_date||"").slice(0,4)||"Year unknown"));b.appendChild(t);b.onclick=function(){pick(x)};return b}
 function openSearch(){preview=false;renderMovies();sheet(function(c){
-  c.appendChild(el("h3",null,"Add a movie"));
-  var q=inp("Search for a title");q.type="search";c.appendChild(q);
-  var n=el("div","note",tkey()?"":"Add your TMDB key in Settings (gear, top right) to search."),res=el("div");c.appendChild(n);c.appendChild(res);
-  var man=el("button","btn alt w","Add manually instead");man.onclick=openAdd;c.appendChild(man);c.appendChild(doneBtn());
+  var h=el("div","srow"),q=inp("Search for a title to add");q.type="search";q.setAttribute("data-af","1");
+  var cn=el("button","btn alt","Cancel");cn.onclick=closeSheet;h.appendChild(q);h.appendChild(cn);c.appendChild(h);
+  var n=el("div","note",tkey()?"":"Add your TMDB key in Settings (gear, top right) to search."),rs=el("div","rs");c.appendChild(n);c.appendChild(rs);
+  var man=el("button","btn alt w","Add manually instead");man.onclick=openAdd;c.appendChild(man);
   var tm,seq=0;
-  q.oninput=function(){clearTimeout(tm);var v=q.value.trim();if(!v){res.textContent="";n.textContent="";return}
+  q.oninput=function(){clearTimeout(tm);var v=q.value.trim();if(!v){rs.textContent="";n.textContent="";return}
     tm=setTimeout(function(){var my=++seq;n.textContent="Searching…";
-      tget("/search/movie",{query:v,include_adult:"false"}).then(function(j){if(my!==seq)return;res.textContent="";var r=(j.results||[]).slice(0,12);n.textContent=r.length?"":"No matches. Try fewer words or add it manually.";r.forEach(function(x){res.appendChild(resRow(x))})}).catch(function(e){if(my===seq)n.textContent=terr(e)})},350)};
-  setTimeout(function(){q.focus()},50)})}
+      tget("/search/movie",{query:v,include_adult:"false"}).then(function(j){if(my!==seq)return;rs.textContent="";rs.scrollTop=0;var r=(j.results||[]).slice(0,12);n.textContent=r.length?"":"No matches. Try fewer words or add it manually.";r.forEach(function(x){rs.appendChild(resRow(x))})}).catch(function(e){if(my===seq)n.textContent=terr(e)})},350)}
+},true)}
+function openLibSearch(){var items=preview?SAMPLE:M.items;sheet(function(c){
+  var h=el("div","srow"),q=inp("Search your movies");q.type="search";q.setAttribute("data-af","1");
+  var cn=el("button","btn alt","Cancel");cn.onclick=closeSheet;h.appendChild(q);h.appendChild(cn);c.appendChild(h);
+  var rs=el("div","rs");c.appendChild(rs);
+  function run(){var v=q.value.trim().toLowerCase();rs.textContent="";
+    if(!v){rs.appendChild(el("div","note","Search by title, year, group, genre, director, or cast."));return}
+    var r=items.filter(function(m){var gn=(m.lists||[]).map(function(id){var l=(preview?SLISTS:L.items).filter(function(x){return x.id===id})[0];return l?l.name:""}).join(" ");
+      return[m.title,m.year,m.director,(m.genres||[]).join(" "),(m.cast||[]).join(" "),gn].join(" ").toLowerCase().indexOf(v)>-1}).sort(byTitle);
+    if(!r.length){rs.appendChild(el("div","note","No movies in your library match “"+q.value.trim()+"”."));return}
+    rs.appendChild(shelf("Results",r,{}));requestAnimationFrame(function(){[].forEach.call(rs.querySelectorAll(".row"),initRow)})}
+  q.oninput=run;run()},true)}
 function pick(x){sheet(function(c){c.appendChild(el("div","note","Loading details…"))});
   tget("/movie/"+x.id,{append_to_response:"credits"}).then(function(j){
     var cr=j.credits||{},rec={title:j.title,year:(j.release_date||"").slice(0,4),poster:j.poster_path||"",tmdb:j.id,overview:j.overview||"",genres:(j.genres||[]).map(function(g){return g.name}),runtime:j.runtime||0,
@@ -248,6 +286,7 @@ function pick(x){sheet(function(c){c.appendChild(el("div","note","Loading detail
       var bk=el("button","btn alt w","Back to search");bk.onclick=openSearch;c.appendChild(a);c.appendChild(bk)})
   }).catch(function(e){sheet(function(c){c.appendChild(el("div","note",terr(e)));var bk=el("button","btn alt w","Back to search");bk.onclick=openSearch;c.appendChild(bk)})})}
 $("madd").onclick=openSearch;
+$("msearch").onclick=openLibSearch;
 $("gear").onclick=function(){go("settings")};
 $("key").value=tkey();
 $("ksave").onclick=function(){try{localStorage.setItem("lib_tmdb",$("key").value.trim())}catch(e){}$("kmsg").textContent="Saved."};
@@ -257,7 +296,7 @@ $("ktest").onclick=function(){try{localStorage.setItem("lib_tmdb",$("key").value
 function openMovie(m){
   if(preview)return;
   M.upd(m,{lastViewed:Date.now()});
-  var d={title:m.title,year:m.year||"",format:m.format||"",screen:m.screen||"",lists:(m.lists||[]).slice(),poster:m.poster||"",overview:m.overview||"",genres:m.genres||[],runtime:m.runtime||0,director:m.director||"",cast:m.cast||[]};
+  var d={title:m.title,year:m.year||"",format:m.format||"",screen:m.screen||"",towatch:!!m.towatch,lists:(m.lists||[]).slice(),poster:m.poster||"",overview:m.overview||"",genres:m.genres||[],runtime:m.runtime||0,director:m.director||"",cast:m.cast||[]};
   function view(){sheet(function(c){
     var x=el("button","xc","×");x.setAttribute("aria-label","Close");x.onclick=closeSheet;c.appendChild(x);
     var bg=el("div","big");bg.appendChild(cover(d));c.appendChild(bg);
@@ -268,17 +307,17 @@ function openMovie(m){
     if(d.director)c.appendChild(el("div","kv","Directed by "+d.director));
     if(d.cast.length)c.appendChild(el("div","kv","Starring "+d.cast.join(", ")));
     var ns=L.items.filter(function(l){return d.lists.indexOf(l.id)>-1});
-    if(ns.length){var ch=el("div","chips ctr");ch.style.marginTop="14px";ns.forEach(function(l){ch.appendChild(el("span","tag",l.name))});c.appendChild(ch)}
+    if(ns.length||d.towatch){var ch=el("div","chips ctr");ch.style.marginTop="14px";if(d.towatch)ch.appendChild(el("span","tag","To Watch"));ns.forEach(function(l){ch.appendChild(el("span","tag",l.name))});c.appendChild(ch)}
     var b=el("button","btn w","Edit");b.onclick=edit;c.appendChild(b)})}
   function edit(){
-    var g={title:d.title,year:d.year,format:d.format,screen:d.screen,lists:d.lists.slice()};
+    var g={title:d.title,year:d.year,format:d.format,screen:d.screen,towatch:d.towatch,lists:d.lists.slice()};
     sheet(function(c){
       c.appendChild(el("h3",null,"Edit movie"));
       c.appendChild(el("div","lab","Title"));var t=inp("Title",g.title);t.oninput=function(){g.title=t.value};c.appendChild(t);
       c.appendChild(el("div","lab","Year"));var y=inp("Year",g.year);y.inputMode="numeric";y.maxLength=4;y.oninput=function(){g.year=y.value.trim()};c.appendChild(y);
       fmtBlock(c,g);c.appendChild(groupPicker(g));
       var s=el("button","btn w","Save");s.onclick=function(){g.flush();var ti=g.title.replace(/\s+/g," ").trim();if(!ti){t.focus();return}
-        var ls=resolveGroups(g.lists,g.newg),p={title:ti,year:g.year,format:g.format,screen:g.screen,lists:ls};M.upd(m,p);d=Object.assign({},d,p);view()};
+        var ls=resolveGroups(g.lists,g.newg),p={title:ti,year:g.year,format:g.format,screen:g.screen,towatch:!!g.towatch,lists:ls};M.upd(m,p);d=Object.assign({},d,p);view()};
       var cn=el("button","btn alt w","Cancel");cn.onclick=view;
       c.appendChild(s);c.appendChild(cn);c.appendChild(twoTap("Remove from library",function(){M.del(m);closeSheet()}))})}
   view()}
@@ -291,7 +330,7 @@ function openList(l){sheet(function(c){
   t.onkeydown=function(e){if(e.key==="Enter")s.onclick()};
   c.appendChild(s);c.appendChild(doneBtn());
   if(l)c.appendChild(twoTap("Delete group",function(){L.del(l);closeSheet()}));
-  setTimeout(function(){t.focus()},50)})}
+  t.setAttribute("data-af","1")})}
 
 /* ---------- music: songs to add ---------- */
 function srow(it){var r=el("div","sr"+(it.done?" done":"")),b=el("button","dot");b.setAttribute("aria-label","Toggle done");b.onclick=function(){S.upd(it,{done:!it.done})};
@@ -315,7 +354,12 @@ $("paste").onclick=function(){
 var ICONS={movies:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M10 9.5v5l4.5-2.5z"/>',tv:'<rect x="3" y="7" width="18" height="12" rx="2"/><path d="M8 3l4 4 4-4"/>',music:'<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>',books:'<path d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2z"/><path d="M4 19V5M9 7h6"/>'};
 var NAMES=[["movies","Movies"],["tv","TV Shows"],["music","Music"],["books","Books"]];
 NAMES.forEach(function(n){var b=el("button");b.id="tb-"+n[0];b.innerHTML='<svg viewBox="0 0 24 24">'+ICONS[n[0]]+'</svg>';b.appendChild(el("span",null,n[1]));b.onclick=function(){go(n[0])};$("tabs").appendChild(b)});
-function go(p){NAMES.forEach(function(n){$("pg-"+n[0]).hidden=n[0]!==p;$("tb-"+n[0]).classList.toggle("on",n[0]===p)});$("pg-settings").hidden=p!=="settings";$("madd").style.visibility=p==="movies"?"visible":"hidden";$("gear").style.visibility=p==="settings"?"hidden":"visible";window.scrollTo(0,0)}
+var TT={movies:"Movies",tv:"TV Shows",music:"Music",books:"Books",settings:"Settings"};
+function go(p){NAMES.forEach(function(n){$("pg-"+n[0]).hidden=n[0]!==p;$("tb-"+n[0]).classList.toggle("on",n[0]===p)});
+  $("pg-settings").hidden=p!=="settings";$("ttl").textContent=TT[p];
+  var mv=p==="movies"?"visible":"hidden";$("madd").style.visibility=mv;$("msearch").style.visibility=mv;
+  $("gear").style.visibility=p==="settings"?"hidden":"visible";window.scrollTo(0,0);
+  if(p==="movies")[].forEach.call(document.querySelectorAll("#shelves .row"),function(r){if(r.scrollLeft===0)initRow(r)})}
 function hash(){if(location.hash==="#add"){go("music");$("banner").style.display="block"}}
 window.addEventListener("hashchange",hash);
 
