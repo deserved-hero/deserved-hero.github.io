@@ -145,6 +145,7 @@ body.gv .pg{padding-top:118px}
 .vn{display:flex;gap:10px;margin:8px 0;line-height:1.35}
 .vd{color:var(--accent)}
 .cmo,.cm,.cm *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.lnk{border:0;background:none;color:var(--text);font:600 14px/1.2 inherit;text-decoration:underline;text-underline-offset:3px;padding:8px 0;cursor:pointer}
 </style>
 </head>
 <body>
@@ -168,7 +169,7 @@ function pad(n){return n<10?"0"+n:""+n}
 
 /* ---------- storage ---------- */
 function Store(n){this.n=n;this.items=[];this.cb=function(){};try{this.items=JSON.parse(localStorage.getItem("lib_"+n)||"[]")}catch(e){}}
-Store.prototype.save=function(){try{localStorage.setItem("lib_"+this.n,JSON.stringify(this.items))}catch(e){}};
+Store.prototype.save=function(){try{localStorage.setItem("lib_"+this.n,JSON.stringify(this.items))}catch(e){}syncMark()};
 Store.prototype.add=function(o){var s=this;o.created=Date.now();o.id="l"+o.created+Math.random().toString(36).slice(2,6);s.items.push(o);s.save();s.cb();return o};
 Store.prototype.addMany=function(a){var s=this,t=Date.now();a.forEach(function(o,i){o.created=t+i;o.id="l"+(t+i)+Math.random().toString(36).slice(2,6);s.items.push(o)});s.save();s.cb()};
 Store.prototype.clear=function(){this.items=[];this.save();this.cb()};
@@ -244,7 +245,7 @@ function sortBy(list,mode,k,g){var a=list.slice();
 function fx(r){var rc=r.getBoundingClientRect(),cx=rc.left+rc.width/2;[].forEach.call(r.children,function(it){if(it.className!=="item")return;var b=it.getBoundingClientRect(),d=Math.abs(b.left+b.width/2-cx);it.style.transform="scale("+(0.86+0.26*Math.max(0,1-d/160)).toFixed(3)+")"})}
 function initRow(r){var pl=parseFloat(getComputedStyle(r).paddingLeft)||0;if(r.className==="row")r.scrollLeft=Math.max(0,pl-16);fx(r)}
 function modeOf(o){return o.modes?(o.modes.indexOf(SORT[o.key])>-1?SORT[o.key]:o.modes[0]):""}
-function cycle(o){var mode=modeOf(o);SORT[o.key]=o.modes[(o.modes.indexOf(mode)+1)%o.modes.length];try{localStorage.setItem("lib_sort",JSON.stringify(SORT))}catch(e){}render(o.k)}
+function cycle(o){var mode=modeOf(o);SORT[o.key]=o.modes[(o.modes.indexOf(mode)+1)%o.modes.length];saveJ("lib_sort",SORT);render(o.k)}
 var LP=false,CMT=0;
 function closeMenu(){var o=document.getElementById("cmo");if(o)o.remove()}
 function ctxMenu(x,y,k,m){if(preview&&k.preview&&!k.I.items.length)return;closeMenu();CMT=Date.now();LP=true;setTimeout(function(){LP=false},900);
@@ -282,7 +283,7 @@ function shelf(name,list,o){
   w.appendChild(r);w.appendChild(el("div","ledge"));return w}
 var VIEW={},GSEL={},DESC={},onMedia=true;
 try{VIEW=JSON.parse(localStorage.getItem("lib_view")||"{}");GSEL=JSON.parse(localStorage.getItem("lib_gsel")||"{}")}catch(e){}
-function saveJ(n,o){try{localStorage.setItem(n,JSON.stringify(o))}catch(e){}}
+function saveJ(n,o){try{localStorage.setItem(n,JSON.stringify(o))}catch(e){}if(n!=="lib_recs")syncMark()}
 function openItem(k,m,ed){if(preview&&k.preview&&!k.I.items.length)return;if(k.book)openBook(m,ed);else openMovie(k,m,ed)}
 function descs(k,items,lists){
   var D=[],tm=["Title","Year"],gm=k.ser?["Title","Year","Series"]:tm;
@@ -708,7 +709,7 @@ function keyCard(k){var card=el("div","card"),book=!!k.book;card.style.padding="
   card.appendChild(el("div","lab",book?"Google Books API key (optional, recommended)":"TMDB API key"));
   var i=inp(book?"Paste your Google Books API key":"Paste your TMDB key or access token");i.autocapitalize="off";i.spellcheck=false;i.value=book?gkey():tkey();if(!book)tmdbInputs.push(i);card.appendChild(i);
   var row=el("div");row.style.cssText="display:flex;gap:8px";var sv=el("button","btn","Save"),ts=el("button","btn alt","Test key"),m=el("div","note","");
-  function save(){var v=i.value.trim();try{localStorage.setItem(book?"lib_gbooks":"lib_tmdb",v)}catch(e){}if(!book)tmdbInputs.forEach(function(x){x.value=v})}
+  function save(){var v=i.value.trim();try{localStorage.setItem(book?"lib_gbooks":"lib_tmdb",v)}catch(e){}if(!book)tmdbInputs.forEach(function(x){x.value=v});syncMark()}
   sv.onclick=function(){save();m.textContent="Saved."};
   ts.onclick=function(){save();m.textContent="Testing\u2026";(book?gget("test"):tget("/configuration")).then(function(){m.textContent=book&&!gkey()?"Works without a key, with limited daily use.":"Key works."}).catch(function(e){m.textContent=terr(e,k)})};
   row.appendChild(sv);row.appendChild(ts);card.appendChild(row);card.appendChild(m);return card}
@@ -721,18 +722,119 @@ function openDelLib(){sheet(function(c){
 function confirmDel(k){sheet(function(c){var has=k.I.items.length||k.G.items.length;
   c.appendChild(el("h3",null,has?"Delete the "+k.name+" library?":k.name+" is empty"));
   if(!has){c.appendChild(el("p","kv","There\u2019s nothing in this library to delete."));var bk=el("button","btn alt w","Back");bk.onclick=openDelLib;c.appendChild(bk);return}
-  c.appendChild(el("p","nt","This permanently deletes every "+k.noun+" and group in your "+k.name+" library. Your other libraries aren\u2019t touched."));
+  c.appendChild(el("p","nt","This permanently deletes every "+k.noun+" and group in your "+k.name+" library. Your other libraries aren\u2019t touched."+(SES?" This also removes them from your account\u2019s cloud copy.":"")));
   var ok=el("button","btn w","Confirm");ok.style.background="#ff453a";ok.style.color="#fff";
   ok.onclick=function(){k.I.clear();k.G.clear();closeSheet();toast(k.name+" library deleted")};
   var cn=el("button","btn alt w","Cancel");cn.onclick=closeSheet;c.appendChild(ok);c.appendChild(cn)})}
-var VER={v:"1.12",d:"December 16, 2026",notes:[
-  "New app icon: a simple black bookshelf outline on white.",
-  "The Edit / Delete pop-up after a long press now has larger text that can\u2019t be selected, so iOS no longer opens its Copy / Look Up menu.",
-  "Saving a Currently Reading book at 100% now sets off a small confetti burst.",
-  "Books: new Recommendations shelf with up to 20 suggestions based on your Currently Reading and To Be Read books. Tap one to see why it was suggested and add it."]};
+/* ---------- account & cloud sync (Supabase) ---------- */
+var SB="https://qkunxhtaikgmzdxaijiu.supabase.co",SK="sb_publishable_thet-rxuJeOVxaflbEqljg_obDWR1QZ";
+var SES=null,SYNC={st:"",msg:"",t:0},applying=false,dirty=false,syncT=null,lastPull=0,ACCT=el("div");
+try{SES=JSON.parse(localStorage.getItem("lib_session")||"null")}catch(e){}
+function lsMeta(){try{return JSON.parse(localStorage.getItem("lib_sync")||"{}")}catch(e){return{}}}
+function setMeta(o){try{localStorage.setItem("lib_sync",JSON.stringify(Object.assign(lsMeta(),o)))}catch(e){}}
+dirty=!!lsMeta().dirty;
+function setSes(s){SES=s;try{if(s)localStorage.setItem("lib_session",JSON.stringify(s));else localStorage.removeItem("lib_session")}catch(e){}}
+function sesFrom(j){var u=j.user||{};return{access_token:j.access_token,refresh_token:j.refresh_token||"",expires_at:j.expires_at||Math.floor(Date.now()/1000)+(j.expires_in||3600),email:u.email||"",uid:u.id||""}}
+function sbReq(path,opt,tok){opt=opt||{};opt.headers=Object.assign({apikey:SK,"Content-Type":"application/json"},opt.headers||{});if(tok)opt.headers.Authorization="Bearer "+tok;return fetch(SB+path,opt)}
+function authCall(path,body){return sbReq(path,{method:"POST",body:JSON.stringify(body)}).then(function(r){return r.json().catch(function(){return{}}).then(function(j){if(!r.ok)throw new Error(j.msg||j.error_description||j.message||"Something went wrong ("+r.status+")");return j})})}
+function niceErr(m){m=String(m||"");if(/invalid login/i.test(m))return"Wrong email or password.";if(/not confirmed/i.test(m))return"Please confirm your email first. Check your inbox for the link.";if(/failed to fetch|load failed|network/i.test(m))return"Couldn\u2019t reach the server. Check your connection.";if(/rate limit/i.test(m))return"Too many emails were sent. Wait a few minutes and try again.";return m}
+function token(){if(!SES)return Promise.resolve(null);
+  if(SES.expires_at-60>Date.now()/1000)return Promise.resolve(SES.access_token);
+  return sbReq("/auth/v1/token?grant_type=refresh_token",{method:"POST",body:JSON.stringify({refresh_token:SES.refresh_token})}).then(function(r){return r.json().catch(function(){return{}}).then(function(j){
+    if(!r.ok){if(r.status===400||r.status===401){setSes(null);refreshAccount();return null}throw new Error("Couldn\u2019t refresh your sign-in ("+r.status+")")}
+    var s=sesFrom(j);s.email=s.email||SES.email;s.uid=s.uid||SES.uid;setSes(s);return s.access_token})})}
+function snapshot(){var st={};KL.forEach(function(k){st[k.I.n]=k.I.items;st[k.G.n]=k.G.items});return{v:1,stores:st,prefs:{tmdb:tkey(),gbooks:gkey(),sort:SORT,view:VIEW,gsel:GSEL}}}
+function hasData(){return KL.some(function(k){return k.I.items.length||k.G.items.length})}
+function localCount(){return M.items.length+TV.items.length+B.items.length}
+function cloudCount(st){return["movies","tv","books"].reduce(function(n,k){return n+((st&&st[k])||[]).length},0)}
+function applySnap(d){applying=true;try{var st=(d&&d.stores)||{};KL.forEach(function(k){k.I.items=st[k.I.n]||[];k.G.items=st[k.G.n]||[];k.I.save();k.G.save()});
+  var p=(d&&d.prefs)||{};try{if(p.tmdb!=null)localStorage.setItem("lib_tmdb",p.tmdb);if(p.gbooks!=null)localStorage.setItem("lib_gbooks",p.gbooks);
+    SORT=p.sort||{};VIEW=p.view||{};GSEL=p.gsel||{};localStorage.setItem("lib_sort",JSON.stringify(SORT));localStorage.setItem("lib_view",JSON.stringify(VIEW));localStorage.setItem("lib_gsel",JSON.stringify(GSEL))}catch(e){}
+  }finally{applying=false}
+  KL.forEach(render);buildSettings()}
+function applyCloud(row){applySnap(row.data);setMeta({last:row.updated_at,dirty:false,uid:SES.uid});dirty=false;toast("Library updated from your account")}
+function syncOk(){SYNC={st:"ok",t:Date.now(),msg:""};refreshStatus()}
+function syncErr(e){var m=String(e&&e.message||e);SYNC={st:"err",msg:/failed to fetch|load failed|network/i.test(m)?"Offline. Will sync when you\u2019re back online.":m,t:0};refreshStatus()}
+function syncMark(){if(applying)return;dirty=true;setMeta({dirty:true});if(!SES)return;clearTimeout(syncT);syncT=setTimeout(push,2500)}
+function push(){if(!SES)return Promise.resolve();clearTimeout(syncT);SYNC.st="syncing";refreshStatus();
+  return token().then(function(tk){if(!tk)throw new Error("Please sign in again.");var now=new Date().toISOString();
+    return sbReq("/rest/v1/library_data?on_conflict=user_id",{method:"POST",headers:{Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify({user_id:SES.uid,data:snapshot(),updated_at:now})},tk).then(function(r){
+      if(!r.ok)throw new Error("Sync failed ("+r.status+")");dirty=false;setMeta({dirty:false,last:now,uid:SES.uid});syncOk()})})
+  .catch(function(e){syncErr(e);clearTimeout(syncT);syncT=setTimeout(push,30000)})}
+function askConflict(row,cloud){return new Promise(function(res){sheet(function(c){
+  c.appendChild(el("h3",null,"Which library should I keep?"));
+  c.appendChild(el("p","nt","Your account already has "+plural(cloud,"title")+" saved, and this device has "+plural(localCount(),"title")+". Choosing one replaces the other."));
+  var a=el("button","btn w","Use my account\u2019s library");a.onclick=function(){closeSheet();applyCloud(row);syncOk();res()};
+  var b=el("button","btn alt w","Use this device\u2019s library");b.onclick=function(){closeSheet();push().then(res)};
+  var l=el("button","btn alt w","Decide later");l.onclick=function(){closeSheet();SYNC={st:"err",msg:"Waiting for your choice. Tap Sync now to choose.",t:0};refreshStatus();res()};
+  c.appendChild(a);c.appendChild(b);c.appendChild(l)})})}
+function pull(){lastPull=Date.now();if(!SES)return Promise.resolve();SYNC.st="syncing";refreshStatus();
+  return token().then(function(tk){if(!tk)throw new Error("Please sign in again.");
+    return sbReq("/rest/v1/library_data?select=data,updated_at",{},tk).then(function(r){if(!r.ok)throw new Error("Couldn\u2019t load your cloud data ("+r.status+").");return r.json()})})
+  .then(function(rows){var row=rows[0],m=lsMeta(),cloud=row&&row.data?cloudCount(row.data.stores):0;
+    if(!row)return hasData()?push():syncOk();
+    if(!m.last){if(!cloud)return hasData()?push():syncOk();if(!hasData()){applyCloud(row);return syncOk()}return askConflict(row,cloud)}
+    if(dirty||m.dirty)return push();
+    if(Date.parse(row.updated_at)>Date.parse(m.last))applyCloud(row);
+    return syncOk()})
+  .catch(syncErr)}
+function startSession(j){var s=sesFrom(j),m=lsMeta();if(m.uid&&m.uid!==s.uid){try{localStorage.removeItem("lib_sync")}catch(e){}dirty=false}
+  setSes(s);setMeta({uid:s.uid});refreshAccount();toast("Signed in");pull()}
+function signOut(){var p=token().then(function(tk){return tk?sbReq("/auth/v1/logout",{method:"POST"},tk):null}).catch(function(){});
+  p.then(function(){clearTimeout(syncT);setSes(null);SYNC={st:"",msg:"",t:0};refreshAccount();toast("Signed out")})}
+function ago(t){var s=Math.round((Date.now()-t)/1000);return s<10?"just now":s<60?s+"s ago":s<3600?Math.round(s/60)+" min ago":Math.round(s/3600)+" h ago"}
+function statusText(){return SYNC.st==="syncing"?"Syncing\u2026":SYNC.st==="ok"?"Synced "+ago(SYNC.t):SYNC.st==="err"?SYNC.msg:(dirty?"Changes waiting to sync":"")}
+function refreshStatus(){var e=document.getElementById("syncst");if(e)e.textContent=statusText()}
+function refreshAccount(){ACCT.textContent="";var card=el("div","card");card.style.padding="14px";card.style.marginBottom="14px";
+  if(SES){
+    card.appendChild(el("div","lab","Signed in as"));card.appendChild(el("div","rn",SES.email));
+    var st=el("div","note");st.id="syncst";st.textContent=statusText();card.appendChild(st);
+    var row=el("div");row.style.cssText="display:flex;gap:8px;flex-wrap:wrap";
+    var sn=el("button","btn","Sync now");sn.onclick=function(){pull()};var so=el("button","btn alt","Sign out");so.onclick=signOut;
+    row.appendChild(sn);row.appendChild(so);card.appendChild(row);
+    card.appendChild(el("p","kv","Your libraries save to your account automatically after each change. Signing out keeps the copy on this device."));
+  }else{
+    card.appendChild(el("div","lab","Sign in to back up and sync your libraries"));
+    var em=inp("Email");em.type="email";em.autocapitalize="off";em.setAttribute("autocomplete","email");
+    var pw=inp("Password (at least 6 characters)");pw.type="password";pw.setAttribute("autocomplete","current-password");
+    var msg=el("div","note","");
+    function cr(){var e=em.value.trim(),p=pw.value;if(!e||!p){msg.textContent="Enter your email and password.";return null}return{email:e,password:p}}
+    var row2=el("div");row2.style.cssText="display:flex;gap:8px;flex-wrap:wrap";
+    var si=el("button","btn","Sign in"),su=el("button","btn alt","Create account");
+    si.onclick=function(){var c=cr();if(!c)return;msg.textContent="Signing in\u2026";authCall("/auth/v1/token?grant_type=password",c).then(startSession).catch(function(e){msg.textContent=niceErr(e.message)})};
+    su.onclick=function(){var c=cr();if(!c)return;if(c.password.length<6){msg.textContent="Use a password of at least 6 characters.";return}
+      msg.textContent="Creating account\u2026";authCall("/auth/v1/signup",c).then(function(j){if(j.access_token)startSession(j);else msg.textContent="Almost done! Check your email for a confirmation link, then come back here and sign in."}).catch(function(e){msg.textContent=niceErr(e.message)})};
+    var fg=el("button","lnk","Forgot password?");fg.onclick=function(){var e=em.value.trim();if(!e){msg.textContent="Enter your email above first.";return}
+      authCall("/auth/v1/recover",{email:e}).then(function(){msg.textContent="If that email has an account, a reset link is on its way."}).catch(function(x){msg.textContent=niceErr(x.message)})};
+    pw.onkeydown=function(e){if(e.key==="Enter")si.onclick()};
+    card.appendChild(em);card.appendChild(pw);row2.appendChild(si);row2.appendChild(su);card.appendChild(row2);card.appendChild(msg);card.appendChild(fg);
+    card.appendChild(el("p","kv","New accounts need a quick email confirmation before you can sign in."));
+  }
+  ACCT.appendChild(card)}
+function openNewPw(){sheet(function(c){c.appendChild(el("h3",null,"Choose a new password"));var p=inp("New password (at least 6 characters)");p.type="password";c.appendChild(p);var m=el("div","note");c.appendChild(m);
+  var s=el("button","btn w","Save password");
+  s.onclick=function(){if(p.value.length<6){m.textContent="Use at least 6 characters.";return}
+    token().then(function(tk){return sbReq("/auth/v1/user",{method:"PUT",body:JSON.stringify({password:p.value})},tk)}).then(function(r){if(!r.ok)throw new Error("Couldn\u2019t update the password.");closeSheet();toast("Password updated");refreshAccount();pull()}).catch(function(e){m.textContent=niceErr(e.message)})};
+  c.appendChild(s);var cn=el("button","btn alt w","Cancel");cn.onclick=closeSheet;c.appendChild(cn)})}
+function handleHash(){var h=(location.hash||"").replace(/^#/,"");if(!h||(h.indexOf("access_token")<0&&h.indexOf("error")<0))return;
+  var p=new URLSearchParams(h);try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}
+  go("settings");
+  if(p.get("error")){toast((p.get("error_description")||"That link is no longer valid.").replace(/\+/g," "));return}
+  var at=p.get("access_token");if(!at)return;
+  sbReq("/auth/v1/user",{},at).then(function(r){return r.json()}).then(function(u){
+    var m=lsMeta();if(m.uid&&m.uid!==u.id){try{localStorage.removeItem("lib_sync")}catch(e){}dirty=false}
+    setSes({access_token:at,refresh_token:p.get("refresh_token")||"",expires_at:Math.floor(Date.now()/1000)+(parseInt(p.get("expires_in"))||3600),email:u.email||"",uid:u.id||""});setMeta({uid:u.id});refreshAccount();
+    if(p.get("type")==="recovery")openNewPw();else{toast("Email confirmed. You\u2019re signed in.");pull()}}).catch(function(){toast("Couldn\u2019t finish signing in. Try signing in below.")})}
+
+var VER={v:"1.13",d:"December 17, 2026",notes:[
+  "New Account section in Settings: create an account (with email confirmation) and sign in.",
+  "Your Movies, TV Shows and Books now save to your account automatically after each change, so signing in on a fresh install brings everything back.",
+  "Forgot password? Tap the link under the sign-in form to get a reset email.",
+  "If your account and this device both already have data, you choose which library to keep.",
+  "Deleting a library while signed in also removes it from your account\u2019s cloud copy."]};
 function openVer(){sheet(function(c){c.appendChild(el("h3",null,"What\u2019s new"));c.appendChild(el("div","kv","Version "+VER.v+" \u00b7 "+VER.d));
   VER.notes.forEach(function(n){var r=el("div","vn");r.appendChild(el("span","vd","\u2022"));r.appendChild(el("span",null,n));c.appendChild(r)});c.appendChild(doneBtn())})}
-function buildSettings(){var p=$("pg-settings");p.textContent="";
+function buildSettings(){var p=$("pg-settings");p.textContent="";p.appendChild(el("h2","sec","Account"));p.appendChild(ACCT);refreshAccount();p.appendChild(el("hr","sep"));
   KL.forEach(function(k,i){if(i)p.appendChild(el("hr","sep"));p.appendChild(el("h2","sec",k.name));p.appendChild(keyCard(k));if(!k.book){p.appendChild(importCard(k));p.appendChild(exportCard(k))}});
   p.appendChild(el("hr","sep"));
   var n=el("p","kv","Keys and libraries stay in this browser on this device. Movies and TV Shows use the same TMDB key.");n.style.margin="14px 20px";p.appendChild(n);
@@ -756,6 +858,9 @@ $("vt-g").onclick=function(){VIEW[cur.k]="grid";saveJ("lib_view",VIEW);render(cu
 $("gsel").onchange=function(){GSEL[cur.k]=$("gsel").value;saveJ("lib_gsel",GSEL);render(cur)};
 $("gsort").onclick=function(){var D=DESC[cur.k];if(D)cycle(pickDesc(cur,D))};
 buildSettings();go("movies");KL.forEach(render);
+handleHash();if(SES)pull();
+document.addEventListener("visibilitychange",function(){if(!document.hidden&&SES&&Date.now()-lastPull>30000)pull()});
+window.addEventListener("online",function(){if(SES&&(dirty||lsMeta().dirty))push()});
 })();
 
 
