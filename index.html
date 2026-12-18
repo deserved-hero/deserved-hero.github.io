@@ -728,7 +728,7 @@ function confirmDel(k){sheet(function(c){var has=k.I.items.length||k.G.items.len
   var cn=el("button","btn alt w","Cancel");cn.onclick=closeSheet;c.appendChild(ok);c.appendChild(cn)})}
 /* ---------- account & cloud sync (Supabase) ---------- */
 var SB="https://qkunxhtaikgmzdxaijiu.supabase.co",SK="sb_publishable_thet-rxuJeOVxaflbEqljg_obDWR1QZ";
-var SES=null,SYNC={st:"",msg:"",t:0},applying=false,dirty=false,syncT=null,lastPull=0,ACCT=el("div");
+var SES=null,SYNC={st:"",msg:"",t:0},applying=false,dirty=false,syncT=null,lastPull=0,ACCT=el("div"),lastErr="";
 try{SES=JSON.parse(localStorage.getItem("lib_session")||"null")}catch(e){}
 function lsMeta(){try{return JSON.parse(localStorage.getItem("lib_sync")||"{}")}catch(e){return{}}}
 function setMeta(o){try{localStorage.setItem("lib_sync",JSON.stringify(Object.assign(lsMeta(),o)))}catch(e){}}
@@ -753,13 +753,16 @@ function applySnap(d){applying=true;try{var st=(d&&d.stores)||{};KL.forEach(func
   }finally{applying=false}
   KL.forEach(render);buildSettings()}
 function applyCloud(row){applySnap(row.data);setMeta({last:row.updated_at,dirty:false,uid:SES.uid});dirty=false;toast("Library updated from your account")}
-function syncOk(){SYNC={st:"ok",t:Date.now(),msg:""};refreshStatus()}
-function syncErr(e){var m=String(e&&e.message||e);SYNC={st:"err",msg:/failed to fetch|load failed|network/i.test(m)?"Offline. Will sync when you\u2019re back online.":m,t:0};refreshStatus()}
+function syncOk(){SYNC={st:"ok",t:Date.now(),msg:""};lastErr="";refreshStatus()}
+function restFail(r,what){return r.json().catch(function(){return{}}).then(function(j){var m=j&&j.message?String(j.message):"",h=(j&&j.code==="42501")?" Your Supabase table is missing a permission. Run the GRANT line from the setup steps.":"";throw new Error(what+" ("+r.status+")"+(m?": "+m:"")+"."+h)})}
+function syncErr(e){var m=String(e&&e.message||e),off=/failed to fetch|load failed|network/i.test(m);
+  SYNC={st:"err",msg:off?"Offline. Will sync when you\u2019re back online.":m,t:0};refreshStatus();
+  if(!off&&SYNC.msg!==lastErr){lastErr=SYNC.msg;toast("Cloud backup problem. Open Settings to see details.")}}
 function syncMark(){if(applying)return;dirty=true;setMeta({dirty:true});if(!SES)return;clearTimeout(syncT);syncT=setTimeout(push,2500)}
 function push(){if(!SES)return Promise.resolve();clearTimeout(syncT);SYNC.st="syncing";refreshStatus();
   return token().then(function(tk){if(!tk)throw new Error("Please sign in again.");var now=new Date().toISOString();
     return sbReq("/rest/v1/library_data?on_conflict=user_id",{method:"POST",headers:{Prefer:"resolution=merge-duplicates,return=minimal"},body:JSON.stringify({user_id:SES.uid,data:snapshot(),updated_at:now})},tk).then(function(r){
-      if(!r.ok)throw new Error("Sync failed ("+r.status+")");dirty=false;setMeta({dirty:false,last:now,uid:SES.uid});syncOk()})})
+      if(!r.ok)return restFail(r,"Couldn\u2019t back up your library");dirty=false;setMeta({dirty:false,last:now,uid:SES.uid});syncOk()})})
   .catch(function(e){syncErr(e);clearTimeout(syncT);syncT=setTimeout(push,30000)})}
 function askConflict(row,cloud){return new Promise(function(res){sheet(function(c){
   c.appendChild(el("h3",null,"Which library should I keep?"));
@@ -770,7 +773,7 @@ function askConflict(row,cloud){return new Promise(function(res){sheet(function(
   c.appendChild(a);c.appendChild(b);c.appendChild(l)})})}
 function pull(){lastPull=Date.now();if(!SES)return Promise.resolve();SYNC.st="syncing";refreshStatus();
   return token().then(function(tk){if(!tk)throw new Error("Please sign in again.");
-    return sbReq("/rest/v1/library_data?select=data,updated_at",{},tk).then(function(r){if(!r.ok)throw new Error("Couldn\u2019t load your cloud data ("+r.status+").");return r.json()})})
+    return sbReq("/rest/v1/library_data?select=data,updated_at",{},tk).then(function(r){if(!r.ok)return restFail(r,"Couldn\u2019t load your cloud data");return r.json()})})
   .then(function(rows){var row=rows[0],m=lsMeta(),cloud=row&&row.data?cloudCount(row.data.stores):0;
     if(!row)return hasData()?push():syncOk();
     if(!m.last){if(!cloud)return hasData()?push():syncOk();if(!hasData()){applyCloud(row);return syncOk()}return askConflict(row,cloud)}
@@ -783,8 +786,8 @@ function startSession(j){var s=sesFrom(j),m=lsMeta();if(m.uid&&m.uid!==s.uid){tr
 function signOut(){var p=token().then(function(tk){return tk?sbReq("/auth/v1/logout",{method:"POST"},tk):null}).catch(function(){});
   p.then(function(){clearTimeout(syncT);setSes(null);SYNC={st:"",msg:"",t:0};refreshAccount();toast("Signed out")})}
 function ago(t){var s=Math.round((Date.now()-t)/1000);return s<10?"just now":s<60?s+"s ago":s<3600?Math.round(s/60)+" min ago":Math.round(s/3600)+" h ago"}
-function statusText(){return SYNC.st==="syncing"?"Syncing\u2026":SYNC.st==="ok"?"Synced "+ago(SYNC.t):SYNC.st==="err"?SYNC.msg:(dirty?"Changes waiting to sync":"")}
-function refreshStatus(){var e=document.getElementById("syncst");if(e)e.textContent=statusText()}
+function statusText(){return SYNC.st==="syncing"?"Syncing\u2026":SYNC.st==="ok"?"Synced "+ago(SYNC.t):SYNC.st==="err"?SYNC.msg+(lsMeta().last?" Last backup: "+ago(Date.parse(lsMeta().last))+".":" Nothing is backed up yet."):(dirty?"Changes waiting to sync":"")}
+function refreshStatus(){var e=document.getElementById("syncst");if(e){e.textContent=statusText();e.style.color=SYNC.st==="err"?"#ff453a":""}}
 function refreshAccount(){ACCT.textContent="";var card=el("div","card");card.style.padding="14px";card.style.marginBottom="14px";
   if(SES){
     card.appendChild(el("div","lab","Signed in as"));card.appendChild(el("div","rn",SES.email));
@@ -826,12 +829,10 @@ function handleHash(){var h=(location.hash||"").replace(/^#/,"");if(!h||(h.index
     setSes({access_token:at,refresh_token:p.get("refresh_token")||"",expires_at:Math.floor(Date.now()/1000)+(parseInt(p.get("expires_in"))||3600),email:u.email||"",uid:u.id||""});setMeta({uid:u.id});refreshAccount();
     if(p.get("type")==="recovery")openNewPw();else{toast("Email confirmed. You\u2019re signed in.");pull()}}).catch(function(){toast("Couldn\u2019t finish signing in. Try signing in below.")})}
 
-var VER={v:"1.13",d:"December 17, 2026",notes:[
-  "New Account section in Settings: create an account (with email confirmation) and sign in.",
-  "Your Movies, TV Shows and Books now save to your account automatically after each change, so signing in on a fresh install brings everything back.",
-  "Forgot password? Tap the link under the sign-in form to get a reset email.",
-  "If your account and this device both already have data, you choose which library to keep.",
-  "Deleting a library while signed in also removes it from your account\u2019s cloud copy."]};
+var VER={v:"1.14",d:"December 17, 2026",notes:[
+  "New app icon: solid white bookshelf on a transparent background so it shows up on dark Home Screens.",
+  "Account backup now shows the exact error from the server when a save or restore fails, in red in Settings, with a reminder if nothing has been backed up yet.",
+  "A short message also pops up the first time a cloud backup fails, so a problem can\u2019t go unnoticed."]};
 function openVer(){sheet(function(c){c.appendChild(el("h3",null,"What\u2019s new"));c.appendChild(el("div","kv","Version "+VER.v+" \u00b7 "+VER.d));
   VER.notes.forEach(function(n){var r=el("div","vn");r.appendChild(el("span","vd","\u2022"));r.appendChild(el("span",null,n));c.appendChild(r)});c.appendChild(doneBtn())})}
 function buildSettings(){var p=$("pg-settings");p.textContent="";p.appendChild(el("h2","sec","Account"));p.appendChild(ACCT);refreshAccount();p.appendChild(el("hr","sep"));
